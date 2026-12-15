@@ -1,14 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <!-- Classic Drive triangle on a dark app tile, plus a desktop badge: distinct from Google's own Drive for Desktop icon. -->
-  <rect x="16" y="16" width="480" height="480" rx="104" fill="#1E293B"/>
-  <g transform="translate(86 82) scale(10.6)">
-    <polyline fill="#537ABD" points="31.868,21 9.868,21 4.868,30 26.556,30"/>
-    <polyline fill="#2EB672" points="10.962,2 -0.038,20 4.962,30 15.683,10.345"/>
-    <polyline fill="#FED14B" points="20.962,2 10.962,2 21.712,21 31.962,21 20.962,2"/>
-  </g>
-  <circle cx="400" cy="400" r="84" fill="#1E293B"/>
-  <circle cx="400" cy="400" r="70" fill="#14B8A6"/>
-  <rect x="362" y="370" width="76" height="50" rx="6" fill="none" stroke="#FFFFFF" stroke-width="10"/>
-  <rect x="388" y="420" width="24" height="12" fill="#FFFFFF"/>
-  <rect x="374" y="432" width="52" height="9" rx="4" fill="#FFFFFF"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -10.5 99.3 99" width="512" height="512">
+  <!-- Google Drive logo (2020). Personal use; revisit before distributing (trademark). -->
+  <path d="m6.6 66.85 3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3l13.75-23.8h-27.5c0 1.55.4 3.1 1.2 4.5z" fill="#0066da"/>
+  <path d="m43.65 25-13.75-23.8c-1.35.8-2.5 1.9-3.3 3.3l-25.4 44a9.06 9.06 0 0 0 -1.2 4.5h27.5z" fill="#00ac47"/>
+  <path d="m73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75 7.65-13.25c.8-1.4 1.2-2.95 1.2-4.5h-27.502l5.852 11.5z" fill="#ea4335"/>
+  <path d="m43.65 25 13.75-23.8c-1.35-.8-2.9-1.2-4.5-1.2h-18.5c-1.6 0-3.15.45-4.5 1.2z" fill="#00832d"/>
+  <path d="m59.8 53h-32.3l-13.75 23.8c1.35.8 2.9 1.2 4.5 1.2h50.8c1.6 0 3.15-.45 4.5-1.2z" fill="#2684fc"/>
+  <path d="m73.4 26.5-12.7-22c-.8-1.4-1.95-2.5-3.3-3.3l-13.75 23.8 16.15 28h27.45c0-1.55-.4-3.1-1.2-4.5z" fill="#ffba00"/>
 </svg>

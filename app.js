@@ -14,6 +14,7 @@ const dark = require("./src/dark");
 const { buildMenu } = require("./src/menu");
 const { routeLink } = require("./src/links");
 const accounts = require("./src/accounts");
+const { renderAccountIcons } = require("./src/icons");
 
 // /drive/my-drive goes to sign-in when signed out; the bare domain goes to a marketing page.
 const START_URL = "https://drive.google.com/drive/my-drive";
@@ -30,6 +31,11 @@ const windowOptions = {
 };
 
 const windowAccount = new Map(); // BrowserWindow id -> account id
+// Only our account windows (not hidden helper windows).
+const accountWindows = (accountId) =>
+  BrowserWindow.getAllWindows().filter((w) =>
+    accountId ? windowAccount.get(w.id) === accountId : windowAccount.has(w.id),
+  );
 
 // Window title gets " - <account>" once there is more than one account.
 function labelWindow(win, title = win.webContents.getTitle()) {
@@ -37,27 +43,64 @@ function labelWindow(win, title = win.webContents.getTitle()) {
   const multi = accounts.list().length > 1;
   win.setTitle(account && multi ? `${title} - ${account.name}` : title);
 }
-const labelAllWindows = () =>
-  BrowserWindow.getAllWindows().forEach((w) => labelWindow(w));
+const labelAllWindows = () => accountWindows().forEach((w) => labelWindow(w));
 
-// Runs inside the page (isolated world): Google's account button label contains the signed-in email.
-const readAccountEmail = () => {
+// Runs inside the page (isolated world): Google's account button holds the email and profile picture.
+const readAccountInfo = () => {
   const el = document.querySelector('[aria-label*="Google Account"]');
   const label = el?.getAttribute("aria-label") || "";
-  return label.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/)?.[0] || "";
+  const email = label.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/)?.[0] || "";
+  const img = el?.querySelector("img")?.src || "";
+  return { email, avatar: img.replace(/=s\d+(-c)?$/, "=s128-c") };
 };
 
-// ponytail: names accounts by scraping Google's markup; if that changes, accounts keep "Account N".
-async function nameAccountFromPage(wc, accountId) {
-  const email = await wc
-    .executeJavaScriptInIsolatedWorld(1001, [
-      { code: `(${readAccountEmail})()` },
-    ])
-    .catch(() => "");
-  if (!email || accounts.list().some((a) => a.name === email)) return;
-  accounts.rename(accountId, email);
-  refreshMenu();
-  labelAllWindows();
+const accountIcons = new Map(); // account id -> { icon, badge }, built once per run
+const pendingIcons = new Set();
+
+function applyIcons(win, accountId) {
+  const icons = accountIcons.get(accountId);
+  if (!icons || win.isDestroyed()) return;
+  win.setIcon(icons.icon);
+  win.setOverlayIcon(icons.badge, accounts.find(accountId)?.name || "");
+}
+
+// Profile picture bytes, fetched with the account's own session. PNG requested: nativeImage can't decode WebP.
+async function fetchAvatar(accountId, url) {
+  if (!url.startsWith("https://")) return null;
+  const res = await accounts
+    .sessionFor(accountId)
+    .fetch(url, { headers: { Accept: "image/png,image/jpeg" } })
+    .catch(() => null);
+  return res?.ok ? Buffer.from(await res.arrayBuffer()) : null;
+}
+
+// ponytail: reads Google's account button markup; if that changes, accounts keep "Account N" and the plain logo.
+async function identifyAccount(wc, accountId) {
+  if (accountIcons.has(accountId) || pendingIcons.has(accountId)) return;
+  pendingIcons.add(accountId);
+  try {
+    const info = await wc
+      .executeJavaScriptInIsolatedWorld(1001, [
+        { code: `(${readAccountInfo})()` },
+      ])
+      .catch(() => null);
+    const account = accounts.find(accountId);
+    if (!info?.email || !account) return; // page not ready; retried on the next title change
+
+    const taken = accounts.list().some((a) => a.name === info.email);
+    if (accounts.isPlaceholderName(account.name) && !taken) {
+      accounts.rename(accountId, info.email);
+      refreshMenu();
+      labelAllWindows();
+    }
+    const name = accounts.find(accountId).name;
+    const avatar = await fetchAvatar(accountId, info.avatar);
+    const icons = renderAccountIcons(avatar, name);
+    accountIcons.set(accountId, icons);
+    accountWindows(accountId).forEach((w) => applyIcons(w, accountId));
+  } finally {
+    pendingIcons.delete(accountId);
+  }
 }
 
 // Wires up every window: account windows and any window Google opens (new doc, "open in new window", etc.).
@@ -67,13 +110,16 @@ function setupWindow(win, accountId) {
   windowAccount.set(winId, accountId);
   win.on("closed", () => windowAccount.delete(winId));
 
+  // Each extra account gets its own taskbar button, so the stamped icons don't share one.
+  if (accountId !== accounts.DEFAULT_ID) {
+    win.setAppDetails({ appId: `com.clay803.gdesktopsuite.${accountId}` });
+  }
+  applyIcons(win, accountId);
+
   wc.on("page-title-updated", (event, title) => {
     event.preventDefault();
     labelWindow(win, title);
-    const account = accounts.find(accountId);
-    if (account && accounts.isPlaceholderName(account.name)) {
-      nameAccountFromPage(wc, accountId);
-    }
+    identifyAccount(wc, accountId);
   });
 
   wc.setWindowOpenHandler(({ url, features }) => {
@@ -110,9 +156,7 @@ function setupWindow(win, accountId) {
 
 // One window per account, like Chrome profiles: switching brings the account's window to the front.
 function openAccount(accountId) {
-  const existing = BrowserWindow.getAllWindows().find(
-    (w) => windowAccount.get(w.id) === accountId,
-  );
+  const [existing] = accountWindows(accountId);
   if (!existing) return createAccountWindow(accountId);
   if (existing.isMinimized()) existing.restore();
   existing.focus();
@@ -139,14 +183,13 @@ async function removeAccount(accountId) {
   if (response !== 0) return;
 
   await accounts.remove(accountId);
+  accountIcons.delete(accountId);
   refreshMenu();
-  const others = BrowserWindow.getAllWindows().filter(
+  const others = accountWindows().filter(
     (w) => windowAccount.get(w.id) !== accountId,
   );
   if (others.length === 0) openAccount(accounts.DEFAULT_ID); // keep the app open
-  BrowserWindow.getAllWindows()
-    .filter((w) => windowAccount.get(w.id) === accountId)
-    .forEach((w) => w.destroy());
+  accountWindows(accountId).forEach((w) => w.destroy());
   labelAllWindows();
 }
 
@@ -169,7 +212,7 @@ function createAccountWindow(accountId) {
           b.y < a.y + a.height &&
           b.y + b.height > a.y,
       );
-  const first = BrowserWindow.getAllWindows().length === 0;
+  const first = accountWindows().length === 0;
   const bounds = onScreen ? { ...b } : { width: 1280, height: 860 };
   if (onScreen && !first) {
     bounds.x += 30; // don't stack exactly on top of another account's window

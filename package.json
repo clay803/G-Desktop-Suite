@@ -28,6 +28,7 @@
       "src/**/*",
       "!src/**/*.test.js",
       "build/icon.png",
+      "build/icon.svg",
       "package.json"
     ],
     "win": {

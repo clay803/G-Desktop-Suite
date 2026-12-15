@@ -2,6 +2,7 @@ const {
   app,
   BrowserWindow,
   Menu,
+  dialog,
   nativeTheme,
   screen,
   shell,
@@ -12,6 +13,7 @@ const prefs = require("./src/prefs");
 const dark = require("./src/dark");
 const { buildMenu } = require("./src/menu");
 const { routeLink } = require("./src/links");
+const accounts = require("./src/accounts");
 
 // /drive/my-drive goes to sign-in when signed out; the bare domain goes to a marketing page.
 const START_URL = "https://drive.google.com/drive/my-drive";
@@ -27,9 +29,52 @@ const windowOptions = {
   icon: path.join(__dirname, "build/icon.png"),
 };
 
-// Wires up every window: the main one and any window Google opens (new doc, "open in new window", etc.).
-function setupWindow(win) {
+const windowAccount = new Map(); // BrowserWindow id -> account id
+
+// Window title gets " - <account>" once there is more than one account.
+function labelWindow(win, title = win.webContents.getTitle()) {
+  const account = accounts.find(windowAccount.get(win.id));
+  const multi = accounts.list().length > 1;
+  win.setTitle(account && multi ? `${title} - ${account.name}` : title);
+}
+const labelAllWindows = () =>
+  BrowserWindow.getAllWindows().forEach((w) => labelWindow(w));
+
+// Runs inside the page (isolated world): Google's account button label contains the signed-in email.
+const readAccountEmail = () => {
+  const el = document.querySelector('[aria-label*="Google Account"]');
+  const label = el?.getAttribute("aria-label") || "";
+  return label.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/)?.[0] || "";
+};
+
+// ponytail: names accounts by scraping Google's markup; if that changes, accounts keep "Account N".
+async function nameAccountFromPage(wc, accountId) {
+  const email = await wc
+    .executeJavaScriptInIsolatedWorld(1001, [
+      { code: `(${readAccountEmail})()` },
+    ])
+    .catch(() => "");
+  if (!email || accounts.list().some((a) => a.name === email)) return;
+  accounts.rename(accountId, email);
+  refreshMenu();
+  labelAllWindows();
+}
+
+// Wires up every window: account windows and any window Google opens (new doc, "open in new window", etc.).
+function setupWindow(win, accountId) {
   const wc = win.webContents;
+  const winId = win.id;
+  windowAccount.set(winId, accountId);
+  win.on("closed", () => windowAccount.delete(winId));
+
+  wc.on("page-title-updated", (event, title) => {
+    event.preventDefault();
+    labelWindow(win, title);
+    const account = accounts.find(accountId);
+    if (account && accounts.isPlaceholderName(account.name)) {
+      nameAccountFromPage(wc, accountId);
+    }
+  });
 
   wc.setWindowOpenHandler(({ url, features }) => {
     const route = routeLink(url, prefs.get("openLinksInBrowser"));
@@ -50,7 +95,7 @@ function setupWindow(win) {
       },
     };
   });
-  wc.on("did-create-window", (child) => setupWindow(child));
+  wc.on("did-create-window", (child) => setupWindow(child, accountId));
 
   wc.on("dom-ready", () => dark.apply(wc));
 
@@ -63,7 +108,54 @@ function setupWindow(win) {
   });
 }
 
-function createMainWindow() {
+// One window per account, like Chrome profiles: switching brings the account's window to the front.
+function openAccount(accountId) {
+  const existing = BrowserWindow.getAllWindows().find(
+    (w) => windowAccount.get(w.id) === accountId,
+  );
+  if (!existing) return createAccountWindow(accountId);
+  if (existing.isMinimized()) existing.restore();
+  existing.focus();
+}
+
+function addAccount() {
+  const accountId = accounts.add();
+  refreshMenu();
+  labelAllWindows();
+  openAccount(accountId);
+}
+
+async function removeAccount(accountId) {
+  const account = accounts.find(accountId);
+  const { response } = await dialog.showMessageBox({
+    type: "warning",
+    buttons: ["Remove", "Cancel"],
+    defaultId: 1,
+    cancelId: 1,
+    message: `Remove ${account.name} from this app?`,
+    detail:
+      "This signs the account out of G Desktop Suite and deletes its local data here. Your Google files are not affected.",
+  });
+  if (response !== 0) return;
+
+  await accounts.remove(accountId);
+  refreshMenu();
+  const others = BrowserWindow.getAllWindows().filter(
+    (w) => windowAccount.get(w.id) !== accountId,
+  );
+  if (others.length === 0) openAccount(accounts.DEFAULT_ID); // keep the app open
+  BrowserWindow.getAllWindows()
+    .filter((w) => windowAccount.get(w.id) === accountId)
+    .forEach((w) => w.destroy());
+  labelAllWindows();
+}
+
+const refreshMenu = () =>
+  Menu.setApplicationMenu(
+    buildMenu({ openAccount, addAccount, removeAccount }),
+  );
+
+function createAccountWindow(accountId) {
   // Restore last position, unless that spot is no longer on any monitor.
   const b = prefs.get("bounds");
   const onScreen =
@@ -77,24 +169,31 @@ function createMainWindow() {
           b.y < a.y + a.height &&
           b.y + b.height > a.y,
       );
+  const first = BrowserWindow.getAllWindows().length === 0;
+  const bounds = onScreen ? { ...b } : { width: 1280, height: 860 };
+  if (onScreen && !first) {
+    bounds.x += 30; // don't stack exactly on top of another account's window
+    bounds.y += 30;
+  }
   const win = new BrowserWindow({
     ...windowOptions,
-    ...(onScreen ? b : { width: 1280, height: 860 }),
+    ...bounds,
+    webPreferences: { session: accounts.sessionFor(accountId) },
   });
-  if (prefs.get("maximized")) win.maximize();
+  if (first && prefs.get("maximized")) win.maximize();
 
   win.on("close", () => {
     prefs.set("bounds", win.getNormalBounds());
     prefs.set("maximized", win.isMaximized());
   });
 
-  setupWindow(win);
+  setupWindow(win, accountId);
   win.loadURL(START_URL);
 }
 
 app.whenReady().then(() => {
-  Menu.setApplicationMenu(buildMenu());
-  createMainWindow();
+  refreshMenu();
+  openAccount(accounts.DEFAULT_ID);
 });
 
 nativeTheme.on("updated", dark.applyAll);

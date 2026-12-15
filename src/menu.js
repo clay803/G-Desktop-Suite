@@ -1,6 +1,7 @@
 const { app, Menu, dialog } = require("electron");
 const prefs = require("./prefs");
 const dark = require("./dark");
+const accounts = require("./accounts");
 
 const themeItem = (label, value) => ({
   label,
@@ -19,10 +20,37 @@ const about = () =>
     detail: `Electron ${process.versions.electron}\nChromium ${process.versions.chrome}\n\nBased on G-Desktop-Suite by Alex Gyujin Kim (MIT).`,
   });
 
-const buildMenu = () =>
+// Ctrl+Alt+Shift+<n>: plain Ctrl+Shift+<n> and Alt+Shift+<n> are taken by Google Sheets.
+const accountsMenu = ({ openAccount, addAccount, removeAccount }) => {
+  const list = accounts.list();
+  const removable = list.filter((a) => a.id !== accounts.DEFAULT_ID);
+  return {
+    label: "Accounts",
+    submenu: [
+      ...list.map((a, i) => ({
+        label: a.name,
+        accelerator: i < 9 ? `Ctrl+Alt+Shift+${i + 1}` : undefined,
+        click: () => openAccount(a.id),
+      })),
+      { type: "separator" },
+      { label: "Add account", click: addAccount },
+      {
+        label: "Remove account",
+        enabled: removable.length > 0,
+        submenu: removable.map((a) => ({
+          label: a.name,
+          click: () => removeAccount(a.id),
+        })),
+      },
+    ],
+  };
+};
+
+const buildMenu = (actions) =>
   Menu.buildFromTemplate([
     { label: "File", submenu: [{ role: "close" }, { role: "quit" }] },
     { role: "editMenu" },
+    accountsMenu(actions),
     {
       label: "View",
       submenu: [

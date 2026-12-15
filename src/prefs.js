@@ -9,6 +9,7 @@ const defaults = {
   openLinksInBrowser: true,
   bounds: null, // main window position/size
   maximized: false,
+  accounts: [{ id: "default", name: "Account 1" }],
 };
 
 let prefs;

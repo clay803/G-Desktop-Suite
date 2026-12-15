@@ -48,7 +48,15 @@ const accountsMenu = ({ openAccount, addAccount, removeAccount }) => {
 
 const buildMenu = (actions) =>
   Menu.buildFromTemplate([
-    { label: "File", submenu: [{ role: "close" }, { role: "quit" }] },
+    {
+      label: "File",
+      submenu: [
+        { label: "Open page in browser", click: actions.openCurrentInBrowser },
+        { type: "separator" },
+        { role: "close" },
+        { role: "quit" },
+      ],
+    },
     { role: "editMenu" },
     accountsMenu(actions),
     {
@@ -81,6 +89,10 @@ const buildMenu = (actions) =>
           type: "checkbox",
           checked: prefs.get("openLinksInBrowser"),
           click: (item) => prefs.set("openLinksInBrowser", item.checked),
+        },
+        {
+          label: "Use for Google links…",
+          click: actions.openDefaultAppsSettings,
         },
       ],
     },

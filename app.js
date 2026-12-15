@@ -7,12 +7,14 @@ const {
   screen,
   shell,
 } = require("electron");
+const fs = require("fs");
 const path = require("path");
 
 const prefs = require("./src/prefs");
 const dark = require("./src/dark");
 const { buildMenu } = require("./src/menu");
-const { routeLink } = require("./src/links");
+const { routeLink, isWorkspaceUrl, accountForUrl } = require("./src/links");
+const { openInBrowser } = require("./src/browser");
 const accounts = require("./src/accounts");
 const { renderAccountIcons } = require("./src/icons");
 
@@ -124,7 +126,7 @@ function setupWindow(win, accountId) {
 
   wc.setWindowOpenHandler(({ url, features }) => {
     const route = routeLink(url, prefs.get("openLinksInBrowser"));
-    if (route.action === "external") shell.openExternal(route.url);
+    if (route.action === "external") openInBrowser(route.url);
     if (route.action !== "app") return { action: "deny" };
 
     // New windows inherit this window's session (Google account) and open offset from it.
@@ -193,12 +195,52 @@ async function removeAccount(accountId) {
   labelAllWindows();
 }
 
-const refreshMenu = () =>
-  Menu.setApplicationMenu(
-    buildMenu({ openAccount, addAccount, removeAccount }),
+// Account of the window used most recently: incoming links without an account hint open there.
+let lastAccountId = accounts.DEFAULT_ID;
+app.on("browser-window-focus", (_event, win) => {
+  if (windowAccount.has(win.id)) lastAccountId = windowAccount.get(win.id);
+});
+const lastAccount = () =>
+  accounts.find(lastAccountId) ? lastAccountId : accounts.DEFAULT_ID;
+
+const openCurrentInBrowser = () => {
+  const win = BrowserWindow.getFocusedWindow();
+  if (win) openInBrowser(win.webContents.getURL());
+};
+
+// Windows 11 Settings page where this app can be chosen for http/https links.
+const openDefaultAppsSettings = () =>
+  shell.openExternal(
+    `ms-settings:defaultapps?registeredAppUser=${encodeURIComponent(app.getName())}`,
   );
 
-function createAccountWindow(accountId) {
+const refreshMenu = () =>
+  Menu.setApplicationMenu(
+    buildMenu({
+      openAccount,
+      addAccount,
+      removeAccount,
+      openCurrentInBrowser,
+      openDefaultAppsSettings,
+    }),
+  );
+
+// ponytail: records incoming Google links so we can see what Drive for Desktop sends; drop once known.
+function logIncoming(url) {
+  const file = path.join(app.getPath("userData"), "incoming_links.log");
+  fs.appendFile(file, `${new Date().toISOString()} ${url}\n`, () => {});
+}
+
+// A link handed to us by Windows (we're the default browser) or by Drive for Desktop.
+function openIncoming(url) {
+  if (!isWorkspaceUrl(url)) return openInBrowser(url);
+  logIncoming(url);
+  const accountId = accountForUrl(url, accounts.list(), lastAccount());
+  if (!accountId) return openInBrowser(url); // an account this app doesn't have
+  createAccountWindow(accountId, url);
+}
+
+function createAccountWindow(accountId, url = START_URL) {
   // Restore last position, unless that spot is no longer on any monitor.
   const b = prefs.get("bounds");
   const onScreen =
@@ -231,13 +273,33 @@ function createAccountWindow(accountId) {
   });
 
   setupWindow(win, accountId);
-  win.loadURL(START_URL);
+  win.loadURL(url);
 }
 
-app.whenReady().then(() => {
-  refreshMenu();
-  openAccount(accounts.DEFAULT_ID);
-});
+// Web links in a command line, e.g. `"G Desktop Suite.exe" "https://..."` when Windows opens a link.
+const linksIn = (argv) => argv.filter((a) => /^https?:\/\//i.test(a));
+const startLinks = linksIn(process.argv);
+
+if (startLinks.length && !startLinks.some(isWorkspaceUrl)) {
+  // Fast path: only non-Google links, so forward them without starting any windows.
+  startLinks.forEach(openInBrowser);
+  app.exit(0);
+} else if (!app.requestSingleInstanceLock()) {
+  app.exit(0); // the running copy receives our links through "second-instance"
+} else {
+  app.on("second-instance", (_event, argv) => {
+    const links = linksIn(argv);
+    if (links.length) links.forEach(openIncoming);
+    else openAccount(lastAccount()); // app launched again: bring it forward
+  });
+
+  app.whenReady().then(() => {
+    refreshMenu();
+    startLinks.forEach(openIncoming);
+    if (!startLinks.length) openAccount(accounts.DEFAULT_ID);
+    else if (accountWindows().length === 0) app.quit(); // all links went to the browser
+  });
+}
 
 nativeTheme.on("updated", dark.applyAll);
 

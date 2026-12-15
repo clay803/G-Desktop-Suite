@@ -1,7 +1,7 @@
 {
   "name": "gdesktopsuite",
   "productName": "G Desktop Suite",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Google Workspace desktop app for Windows, built with Electron",
   "main": "app.js",
   "scripts": {
@@ -42,6 +42,9 @@
           ]
         }
       ]
+    },
+    "nsis": {
+      "include": "build/installer.nsh"
     }
   },
   "dependencies": {

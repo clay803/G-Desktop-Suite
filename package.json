@@ -31,13 +31,13 @@
       "package.json"
     ],
     "win": {
-      "icon": "build/icon.ico",
+      "icon": "build/icon.png",
       "artifactName": "G-Desktop-Suite-${version}.${ext}",
       "target": [
         {
           "target": "nsis",
           "arch": [
-            "x64"
+            "arm64"
           ]
         }
       ]

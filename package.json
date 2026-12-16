@@ -1,122 +1,61 @@
 {
   "name": "gdesktopsuite",
   "productName": "G Desktop Suite",
-  "version": "0.3.2",
-  "description": "A Google Suite desktop app made with Electron",
-  "copyright": "Copyright © 2018-2020 Alex Gyujin Kim",
+  "version": "0.7.0",
+  "description": "Google Workspace desktop app for Windows, built with Electron",
   "main": "app.js",
   "scripts": {
     "start": "electron .",
-    "dev": "cross-env NODE_ENV=development electron .",
-    "pack": "electron-builder --dir && yarn update-cask",
-    "build": "electron-builder -mwl -p never",
-    "deploy": "electron-builder -mwl -p onTagOrDraft",
-    "build-cask": "./Casks/update.sh $npm_package_version",
-    "deploy-cask": "cask-repair g-desktop-suite -v $npm_package_version -b",
-    "clean": "concurrently \"prettier './**/*.js' --write\" \"eslint ./**/*.js --fix\"",
-    "clean-check": "concurrently \"prettier './**/*.js' --list-different\" \"eslint ./**/*.js\""
+    "test": "node --test",
+    "build": "electron-builder --win --publish never",
+    "format": "prettier --write \"**/*.js\"",
+    "format-check": "prettier --check \"**/*.js\""
   },
-  "husky": {
-    "hooks": {
-      "pre-commit": "yarn clean-check",
-      "pre-push": "yarn clean"
-    }
-  },
-  "keywords": [
-    "google",
-    "drive",
-    "google drive",
-    "google suite",
-    "desktop"
-  ],
   "repository": {
     "type": "git",
-    "url": "https://github.com/alexkim205/G-Desktop-Suite.git",
-    "report": "https://github.com/alexkim205/G-Desktop-Suite/issues?q=is%3Aissue+is%3Aopen+sort%3Aupdated-desc"
+    "url": "https://github.com/clay803/G-Desktop-Suite.git"
   },
-  "author": {
-    "name": "Alex Gyujin Kim",
-    "email": "alexgkim205@gmail.com"
-  },
+  "author": "Clayton Skurski",
+  "contributors": [
+    "Alex Gyujin Kim (original author)"
+  ],
   "license": "MIT",
   "build": {
-    "appId": "com.alexgyujinkim.GDesktopSuite",
-    "copyright": "Copyright © 2018-2020 Alex Gyujin Kim",
-    "publish": [
-      {
-        "provider": "github",
-        "repo": "G-Desktop-Suite",
-        "owner": "alexkim205",
-        "releaseType": "release"
-      }
-    ],
+    "appId": "com.clay803.gdesktopsuite",
+    "copyright": "Copyright © 2018-2020 Alex Gyujin Kim, 2026 Clayton Skurski",
     "files": [
-      "./build/**/*",
-      "./src/**/*",
-      "./app.js",
-      "./package.json"
+      "app.js",
+      "src/**/*",
+      "!src/**/*.test.js",
+      "build/icon.png",
+      "build/icon.svg",
+      "package.json"
     ],
-    "mac": {
-      "artifactName": "G-Desktop-Suite-${version}.${ext}",
-      "category": "public.app-category.productivity",
-      "darkModeSupport": true
-    },
     "win": {
+      "icon": "build/icon.png",
       "artifactName": "G-Desktop-Suite-${version}.${ext}",
       "target": [
         {
           "target": "nsis",
           "arch": [
-            "x64",
-            "ia32"
+            "arm64"
           ]
         }
       ]
     },
-    "linux": {
-      "artifactName": "G-Desktop-Suite-${version}.${ext}",
-      "target": [
-        "deb",
-        "rpm",
-        "AppImage",
-        "tar.gz"
-      ],
-      "category": "Development"
-    },
-    "dmg": {
-      "artifactName": "G-Desktop-Suite-${version}.${ext}"
-    },
-    "pkg": {
-      "artifactName": "G-Desktop-Suite-${version}.${ext}"
-    },
     "nsis": {
-      "artifactName": "G-Desktop-Suite-${version}.${ext}"
-    },
-    "appImage": {
-      "artifactName": "G-Desktop-Suite-${version}.${ext}"
+      "include": "build/installer.nsh"
     }
   },
-  "devDependencies": {
-    "babel-eslint": "^10.1.0",
-    "concurrently": "^5.2.0",
-    "cross-env": "^7.0.2",
-    "del": "^5.1.0",
-    "electron": "^8.2.5",
-    "electron-builder": "^22.6.0",
-    "electron-log": "^4.1.4",
-    "eslint": "^7.0.0",
-    "eslint-config-prettier": "^6.11.0",
-    "eslint-plugin-prettier": "^3.1.3",
-    "husky": "^4.2.5",
-    "prettier": "^2.0.5"
-  },
   "dependencies": {
-    "about-window": "^1.12.1",
-    "darkreader": "^4.9.2",
-    "electron-localshortcut": "^3.2.1",
-    "electron-store": "^5.1.1",
-    "electron-updater": "^4.3.1",
-    "electron-window-state": "^5.0.1",
-    "file-system": "^2.2.2"
+    "darkreader": "^4.9.135"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "prettier": "^3.10.3"
+  },
+  "allowScripts": {
+    "electron-winstaller": false
   }
 }

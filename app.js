@@ -7,7 +7,6 @@ const {
   screen,
   shell,
 } = require("electron");
-const fs = require("fs");
 const path = require("path");
 
 const prefs = require("./src/prefs");
@@ -275,16 +274,9 @@ const refreshMenu = () =>
     }),
   );
 
-// ponytail: records incoming Google links so we can see what Drive for Desktop sends; drop once known.
-function logIncoming(url) {
-  const file = path.join(app.getPath("userData"), "incoming_links.log");
-  fs.appendFile(file, `${new Date().toISOString()} ${url}\n`, () => {});
-}
-
 // A link handed to us by Windows (we're the default browser) or by Drive for Desktop.
 function openIncoming(url) {
   if (!isWorkspaceUrl(url)) return openInBrowser(url);
-  logIncoming(url);
   const accountId = accountForUrl(url, accounts.list(), lastAccount());
   if (!accountId) return openInBrowser(url); // an account this app doesn't have
   createAccountWindow(accountId, url);

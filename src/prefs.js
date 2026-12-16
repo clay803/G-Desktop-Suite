@@ -8,6 +8,7 @@ const defaults = {
   theme: "light", // "light" | "dark" | "auto"
   openLinksInBrowser: true,
   sleepHiddenWindows: true,
+  zoomFactor: 1, // app-wide page zoom
   bounds: null, // main window position/size
   maximized: false,
   accounts: [{ id: "default", name: "Account 1" }],

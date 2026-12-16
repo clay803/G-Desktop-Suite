@@ -12,17 +12,22 @@ _Not affiliated with Google._
 - **Open Drive files in the app.** Double-click a Google Doc, Sheet or Slides file in a Google Drive for Desktop folder and it opens in the app, under the matching account. Other links keep opening in your normal browser.
 - **Memory saver.** A window that has been minimized or covered for 30 minutes is put to sleep and reloads when you click it. Windows you can see, calls, and pages with unsaved changes are never put to sleep.
 - **Memory usage view** (Window > Memory usage), comparable to your browser's Task Manager.
+- App-wide zoom, remembered between runs.
 - Optional dark mode (View > Theme).
 
 ## Limitations
 
 - **Personal @gmail.com accounts can't sign in.** Google blocks sign-in from embedded browsers for consumer accounts. Google Workspace (company or school) accounts work. Gmail-account links are sent to your normal browser.
-- Windows only. The installer is built for ARM64 (e.g. Snapdragon) PCs; see "Build" to make an x64 one.
+- Windows only (10 and 11).
 - Not code-signed: Windows SmartScreen shows a warning on first install ("More info" > "Run anyway").
 
 ## Install
 
-1. Download `G-Desktop-Suite-<version>.exe` from [Releases](https://github.com/clay803/G-Desktop-Suite/releases) and run it.
+1. Download the installer from [Releases](https://github.com/clay803/G-Desktop-Suite/releases) and run it:
+   - `G-Desktop-Suite-<version>-x64.exe` for most PCs (Intel or AMD).
+   - `G-Desktop-Suite-<version>-arm64.exe` for ARM PCs (e.g. Snapdragon).
+
+   Not sure? Settings > System > About > "System type".
 2. To open Drive files and Google links in the app: in the app press **Alt**, choose **Window > Use for Google links…**, and set **HTTP** and **HTTPS** to **G Desktop Suite**. Non-Google links still go to the browser that was your default.
 
 To undo step 2, set HTTP and HTTPS back to your browser in the same Settings page. Uninstalling removes the app's registration.
@@ -34,6 +39,7 @@ To undo step 2, set HTTP and HTTPS back to your browser in the same Settings pag
 | Alt | Show the menu |
 | Ctrl+Alt+Shift+1…9 | Switch to account 1…9 |
 | F5 / Ctrl+R | Reload |
+| Ctrl+= / Ctrl+- / Ctrl+0 | Zoom in / out / back to 100% (also Ctrl+mouse wheel). Applies to all windows and is remembered. |
 
 ## Build
 
@@ -48,7 +54,7 @@ npm test         # unit tests
 npm run build    # installer in dist/
 ```
 
-For an x64 installer, change `"arch": ["arm64"]` to `["x64"]` under `build.win.target` in `package.json`.
+`npm run build` makes both installers: `dist/G-Desktop-Suite-<version>-arm64.exe` and `-x64.exe`.
 
 ## License
 

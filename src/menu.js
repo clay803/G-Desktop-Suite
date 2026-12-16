@@ -65,9 +65,25 @@ const buildMenu = (actions) =>
         { role: "reload" },
         { role: "toggleDevTools" },
         { type: "separator" },
-        { role: "resetZoom" },
-        { role: "zoomIn" },
-        { role: "zoomOut" },
+        // Keys are handled in app.js (before-input-event); shown here as labels only.
+        {
+          label: `Actual size (now ${actions.zoomPercent()})`,
+          accelerator: "Ctrl+0",
+          registerAccelerator: false,
+          click: () => actions.zoomStep(0),
+        },
+        {
+          label: "Zoom in",
+          accelerator: "Ctrl+=",
+          registerAccelerator: false,
+          click: () => actions.zoomStep(1),
+        },
+        {
+          label: "Zoom out",
+          accelerator: "Ctrl+-",
+          registerAccelerator: false,
+          click: () => actions.zoomStep(-1),
+        },
         { type: "separator" },
         { role: "togglefullscreen" },
         {

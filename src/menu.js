@@ -91,6 +91,14 @@ const buildMenu = (actions) =>
           click: (item) => prefs.set("openLinksInBrowser", item.checked),
         },
         {
+          label: "Sleep hidden windows after 30 min",
+          type: "checkbox",
+          checked: prefs.get("sleepHiddenWindows"),
+          click: (item) => prefs.set("sleepHiddenWindows", item.checked),
+        },
+        { label: "Memory usage", click: actions.showMemoryUsage },
+        { type: "separator" },
+        {
           label: "Use for Google links…",
           click: actions.openDefaultAppsSettings,
         },

@@ -17,6 +17,7 @@ const { routeLink, isWorkspaceUrl, accountForUrl } = require("./src/links");
 const { openInBrowser, browserPath } = require("./src/browser");
 const accounts = require("./src/accounts");
 const { renderAccountIcons } = require("./src/icons");
+const sleep = require("./src/sleep");
 
 // /drive/my-drive goes to sign-in when signed out; the bare domain goes to a marketing page.
 const START_URL = "https://drive.google.com/drive/my-drive";
@@ -118,10 +119,27 @@ function setupWindow(win, accountId) {
   }
   applyIcons(win, accountId);
 
+  sleep.track(win);
   wc.on("page-title-updated", (event, title) => {
     event.preventDefault();
-    labelWindow(win, title);
-    identifyAccount(wc, accountId);
+    const slept = sleep.sleepingPage(win);
+    labelWindow(win, slept ? `Sleeping: ${slept.title}` : title);
+    if (!slept) identifyAccount(wc, accountId);
+  });
+
+  // A page with unsaved changes (e.g. Docs still saving) blocks closing. Electron would
+  // silently keep the window open; ask like Chrome does. Sleep attempts stay blocked.
+  wc.on("will-prevent-unload", (event) => {
+    if (sleep.isAsleep(win)) return;
+    const choice = dialog.showMessageBoxSync(win, {
+      type: "warning",
+      buttons: ["Leave", "Stay"],
+      defaultId: 1,
+      cancelId: 1,
+      message: "Leave this page?",
+      detail: "Changes you made may not be saved.",
+    });
+    if (choice === 0) event.preventDefault();
   });
 
   wc.setWindowOpenHandler(({ url, features }) => {
@@ -205,7 +223,8 @@ const lastAccount = () =>
 
 const openCurrentInBrowser = () => {
   const win = BrowserWindow.getFocusedWindow();
-  if (win) openInBrowser(win.webContents.getURL());
+  if (win)
+    openInBrowser(sleep.sleepingPage(win)?.url || win.webContents.getURL());
 };
 
 // Windows 11 Settings page where this app can be chosen for http/https links.
@@ -213,6 +232,36 @@ const openDefaultAppsSettings = () =>
   shell.openExternal(
     `ms-settings:defaultapps?registeredAppUser=${encodeURIComponent(app.getName())}`,
   );
+
+// Memory per window, comparable to the "Memory footprint" column in Chrome/Brave's Task Manager (Shift+Esc).
+function showMemoryUsage() {
+  const kb = (m) => m.memory.privateBytes ?? m.memory.workingSetSize;
+  const mb = (k) => `${Math.round(k / 1024)} MB`;
+  const metrics = app.getAppMetrics();
+  const byPid = new Map(metrics.map((m) => [m.pid, kb(m)]));
+  const pages = new Map(); // pid -> window titles (popups can share their opener's process)
+  for (const w of accountWindows()) {
+    const pid = w.webContents.getOSProcessId();
+    pages.set(pid, [...(pages.get(pid) || []), w.getTitle()]);
+  }
+  const total = metrics.reduce((sum, m) => sum + kb(m), 0);
+  const pageTotal = [...pages.keys()].reduce(
+    (s, pid) => s + (byPid.get(pid) || 0),
+    0,
+  );
+  const lines = [...pages].map(
+    ([pid, titles]) => `${mb(byPid.get(pid) || 0)}   ${titles.join(" + ")}`,
+  );
+  dialog.showMessageBox({
+    title: "Memory usage",
+    message: `${app.getName()} is using ${mb(total)}`,
+    detail: [
+      ...lines,
+      "",
+      `${mb(total - pageTotal)}   App itself (shared by all windows)`,
+    ].join("\n"),
+  });
+}
 
 const refreshMenu = () =>
   Menu.setApplicationMenu(
@@ -222,6 +271,7 @@ const refreshMenu = () =>
       removeAccount,
       openCurrentInBrowser,
       openDefaultAppsSettings,
+      showMemoryUsage,
     }),
   );
 
@@ -294,6 +344,7 @@ if (startLinks.length && !startLinks.some(isWorkspaceUrl)) {
   });
 
   app.whenReady().then(() => {
+    sleep.start(accountWindows);
     browserPath(); // remember the current default browser before the user switches it to us
     refreshMenu();
     startLinks.forEach(openIncoming);

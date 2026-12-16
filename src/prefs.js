@@ -7,6 +7,7 @@ const file = path.join(app.getPath("userData"), "prefs.json");
 const defaults = {
   theme: "light", // "light" | "dark" | "auto"
   openLinksInBrowser: true,
+  sleepHiddenWindows: true,
   bounds: null, // main window position/size
   maximized: false,
   accounts: [{ id: "default", name: "Account 1" }],

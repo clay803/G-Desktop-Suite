@@ -62,10 +62,10 @@ function renderAccountIcons(avatarBytes, name) {
     .createFromPath(path.join(__dirname, "../build/icon.png"))
     .resize({ width: SIZE, height: SIZE, quality: "best" })
     .toBitmap();
-  paintCircle(logo, SIZE, { ...opts, cx: 190, cy: 190, r: 58, ring: 7 });
+  paintCircle(logo, SIZE, { ...opts, cx: 208, cy: 208, r: 40, ring: 5 });
 
   const badge = Buffer.alloc(32 * 32 * 4);
-  paintCircle(badge, 32, { ...opts, cx: 16, cy: 16, r: 16, ring: 0 });
+  paintCircle(badge, 32, { ...opts, cx: 20, cy: 20, r: 12, ring: 0 });
 
   return {
     icon: nativeImage.createFromBitmap(logo, { width: SIZE, height: SIZE }),

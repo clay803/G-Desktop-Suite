@@ -14,7 +14,7 @@ const prefs = require("./src/prefs");
 const dark = require("./src/dark");
 const { buildMenu } = require("./src/menu");
 const { routeLink, isWorkspaceUrl, accountForUrl } = require("./src/links");
-const { openInBrowser } = require("./src/browser");
+const { openInBrowser, browserPath } = require("./src/browser");
 const accounts = require("./src/accounts");
 const { renderAccountIcons } = require("./src/icons");
 
@@ -294,6 +294,7 @@ if (startLinks.length && !startLinks.some(isWorkspaceUrl)) {
   });
 
   app.whenReady().then(() => {
+    browserPath(); // remember the current default browser before the user switches it to us
     refreshMenu();
     startLinks.forEach(openIncoming);
     if (!startLinks.length) openAccount(accounts.DEFAULT_ID);

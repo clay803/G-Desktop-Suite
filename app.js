@@ -146,30 +146,45 @@ function setupWindow(win, accountId) {
     if (route.action === "external") openInBrowser(route.url);
     if (route.action !== "app") return { action: "deny" };
 
-    // New windows inherit this window's session (Google account) and open offset from it.
-    const [x, y] = win.getPosition();
+    // New windows inherit this window's session (Google account), centered on its screen.
+    // Pop-ups that ask for a size (e.g. width=600) get it; others match this window.
     const [width, height] = win.getSize();
-    const size = /width=/.test(features) ? {} : { width, height };
+    const want = {
+      width: Number(features.match(/width=(\d+)/)?.[1]) || width,
+      height: Number(features.match(/height=(\d+)/)?.[1]) || height,
+    };
+    const display = screen.getDisplayMatching(win.getBounds());
     return {
       action: "allow",
       overrideBrowserWindowOptions: {
         ...windowOptions,
-        x: x + 20,
-        y: y + 20,
-        ...size,
+        ...centered(want, display),
       },
     };
   });
   wc.on("did-create-window", (child) => setupWindow(child, accountId));
 
   wc.on("dom-ready", () => dark.apply(wc));
+  wc.on("did-navigate", () => applyZoom(wc));
+  // Ctrl+mouse wheel. One wheel notch fires this more than once (two in testing), and touchpads
+  // fire many: take at most one zoom step per 150 ms.
+  wc.on("zoom-changed", (_event, direction) => {
+    if (Date.now() - lastWheelZoom < 150) return;
+    lastWheelZoom = Date.now();
+    zoomStep(direction === "in" ? 1 : -1);
+  });
 
-  // F5 reloads the current page (Ctrl+R comes from the View menu).
+  // F5 reloads (Ctrl+R comes from the View menu). Zoom keys are handled here, not as menu
+  // accelerators, so Ctrl+= (no Shift) and the numpad +/- work like in Chrome.
   wc.on("before-input-event", (event, input) => {
-    if (input.type === "keyDown" && input.key === "F5") {
-      event.preventDefault();
-      wc.reload();
-    }
+    if (input.type !== "keyDown") return;
+    const zoomKeys = { "=": 1, "+": 1, "-": -1, _: -1, 0: 0 };
+    let handled = true;
+    if (input.key === "F5") wc.reload();
+    else if (input.control && !input.alt && input.key in zoomKeys)
+      zoomStep(zoomKeys[input.key]);
+    else handled = false;
+    if (handled) event.preventDefault();
   });
 }
 
@@ -271,6 +286,8 @@ const refreshMenu = () =>
       openCurrentInBrowser,
       openDefaultAppsSettings,
       showMemoryUsage,
+      zoomStep,
+      zoomPercent,
     }),
   );
 
@@ -282,8 +299,37 @@ function openIncoming(url) {
   createAccountWindow(accountId, url);
 }
 
+// App-wide zoom, kept between runs. Same steps as Chrome.
+let lastWheelZoom = 0;
+const ZOOM_STEPS = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
+const zoomPercent = () => `${Math.round(prefs.get("zoomFactor") * 100)}%`;
+function applyZoom(wc) {
+  if (!wc.isDestroyed()) wc.setZoomFactor(prefs.get("zoomFactor"));
+}
+// step: +1 zoom in, -1 zoom out, 0 back to 100%.
+function zoomStep(step) {
+  const now = ZOOM_STEPS.indexOf(prefs.get("zoomFactor"));
+  const i = step === 0 || now === -1 ? ZOOM_STEPS.indexOf(1) : now + step;
+  if (i < 0 || i >= ZOOM_STEPS.length) return; // already at the smallest/largest step
+  prefs.set("zoomFactor", ZOOM_STEPS[i]);
+  accountWindows().forEach((w) => applyZoom(w.webContents));
+  refreshMenu(); // the View menu shows the current zoom
+}
+
+// Bounds of a window of the given size, centered in a display's work area (taskbar excluded).
+function centered({ width, height }, display) {
+  const a = display.workArea;
+  const w = Math.min(width, a.width);
+  const h = Math.min(height, a.height);
+  return {
+    x: a.x + Math.round((a.width - w) / 2),
+    y: a.y + Math.round((a.height - h) / 2),
+    width: w,
+    height: h,
+  };
+}
+
 function createAccountWindow(accountId, url = START_URL) {
-  // Restore last position, unless that spot is no longer on any monitor.
   const b = prefs.get("bounds");
   const onScreen =
     b &&
@@ -296,18 +342,21 @@ function createAccountWindow(accountId, url = START_URL) {
           b.y < a.y + a.height &&
           b.y + b.height > a.y,
       );
-  const first = accountWindows().length === 0;
-  const bounds = onScreen ? { ...b } : { width: 1280, height: 860 };
-  if (onScreen && !first) {
-    bounds.x += 30; // don't stack exactly on top of another account's window
-    bounds.y += 30;
-  }
+  // The app's first window returns to where it was last. Every other window (files, links,
+  // other accounts) opens centered on the screen the mouse is on, at the last-used size.
+  const restore =
+    onScreen && url === START_URL && accountWindows().length === 0;
+  const size = b
+    ? { width: b.width, height: b.height }
+    : { width: 1280, height: 860 };
+  const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+  const bounds = restore ? b : centered(size, display);
   const win = new BrowserWindow({
     ...windowOptions,
     ...bounds,
     webPreferences: { session: accounts.sessionFor(accountId) },
   });
-  if (first && prefs.get("maximized")) win.maximize();
+  if (prefs.get("maximized")) win.maximize();
 
   win.on("close", () => {
     prefs.set("bounds", win.getNormalBounds());

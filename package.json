@@ -1,13 +1,13 @@
 {
   "name": "gdesktopsuite",
   "productName": "G Desktop Suite",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Google Workspace desktop app for Windows, built with Electron",
   "main": "app.js",
   "scripts": {
     "start": "electron .",
     "test": "node --test",
-    "build": "electron-builder --win --publish never",
+    "build": "electron-builder --win --arm64 --publish never && electron-builder --win --x64 --publish never",
     "format": "prettier --write \"**/*.js\"",
     "format-check": "prettier --check \"**/*.js\""
   },
@@ -33,14 +33,9 @@
     ],
     "win": {
       "icon": "build/icon.png",
-      "artifactName": "G-Desktop-Suite-${version}.${ext}",
+      "artifactName": "G-Desktop-Suite-${version}-${arch}.${ext}",
       "target": [
-        {
-          "target": "nsis",
-          "arch": [
-            "arm64"
-          ]
-        }
+        "nsis"
       ]
     },
     "nsis": {

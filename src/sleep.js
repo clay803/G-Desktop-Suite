@@ -18,7 +18,7 @@ const sleepingPage = (win) => asleep.get(win.id);
 async function isHidden(win) {
   if (win.isMinimized() || !win.isVisible()) return true;
   // Chromium marks a fully covered window "hidden" on Windows.
-  const state = await win.webContents
+  const state = await win.page
     .executeJavaScriptInIsolatedWorld(WORLD_ID, [
       { code: "document.visibilityState" },
     ])
@@ -28,7 +28,7 @@ async function isHidden(win) {
 
 // Never unload a call, something playing sound, or a page that isn't a web page.
 function canSleep(win) {
-  const wc = win.webContents;
+  const wc = win.page;
   const url = wc.getURL();
   return (
     /^https:\/\//.test(url) &&
@@ -38,7 +38,7 @@ function canSleep(win) {
 }
 
 async function sleep(win) {
-  const wc = win.webContents;
+  const wc = win.page;
   asleep.set(win.id, { url: wc.getURL(), title: wc.getTitle() });
   // A page with unsaved changes blocks the unload (verified): it rejects here and stays loaded.
   await wc.loadFile(PLACEHOLDER).catch(() => asleep.delete(win.id));
@@ -49,7 +49,7 @@ function wake(win) {
   if (!page || win.isDestroyed()) return;
   asleep.delete(win.id);
   hiddenSince.delete(win.id);
-  const wc = win.webContents;
+  const wc = win.page;
   wc.loadURL(page.url)
     .then(() => wc.navigationHistory.clear()) // Back shouldn't lead to the placeholder
     .catch(() => {});

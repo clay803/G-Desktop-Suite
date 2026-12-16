@@ -17,6 +17,7 @@ const { openInBrowser, browserPath } = require("./src/browser");
 const accounts = require("./src/accounts");
 const { renderAccountIcons } = require("./src/icons");
 const sleep = require("./src/sleep");
+const frame = require("./src/frame");
 
 // /drive/my-drive goes to sign-in when signed out; the bare domain goes to a marketing page.
 const START_URL = "https://drive.google.com/drive/my-drive";
@@ -28,7 +29,6 @@ app.userAgentFallback = `Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 (KHTML
 const windowOptions = {
   minWidth: 300,
   minHeight: 300,
-  autoHideMenuBar: true, // press Alt to show the menu
   icon: path.join(__dirname, "build/icon.png"),
 };
 
@@ -40,10 +40,10 @@ const accountWindows = (accountId) =>
   );
 
 // Window title gets " - <account>" once there is more than one account.
-function labelWindow(win, title = win.webContents.getTitle()) {
+function labelWindow(win, title = win.page.getTitle()) {
   const account = accounts.find(windowAccount.get(win.id));
   const multi = accounts.list().length > 1;
-  win.setTitle(account && multi ? `${title} - ${account.name}` : title);
+  frame.setTitle(win, account && multi ? `${title} - ${account.name}` : title);
 }
 const labelAllWindows = () => accountWindows().forEach((w) => labelWindow(w));
 
@@ -64,6 +64,7 @@ function applyIcons(win, accountId) {
   if (!icons || win.isDestroyed()) return;
   win.setIcon(icons.icon);
   win.setOverlayIcon(icons.badge, accounts.find(accountId)?.name || "");
+  frame.setBarIcon(win, icons.badge); // profile picture in the title bar
 }
 
 // Profile picture bytes, fetched with the account's own session. PNG requested: nativeImage can't decode WebP.
@@ -107,7 +108,7 @@ async function identifyAccount(wc, accountId) {
 
 // Wires up every window: account windows and any window Google opens (new doc, "open in new window", etc.).
 function setupWindow(win, accountId) {
-  const wc = win.webContents;
+  const wc = win.page;
   const winId = win.id;
   windowAccount.set(winId, accountId);
   win.on("closed", () => windowAccount.delete(winId));
@@ -156,13 +157,17 @@ function setupWindow(win, accountId) {
     const display = screen.getDisplayMatching(win.getBounds());
     return {
       action: "allow",
-      overrideBrowserWindowOptions: {
-        ...windowOptions,
-        ...centered(want, display),
+      // The pop-up keeps its link to this page (window.opener) and gets the same title bar.
+      createWindow: ({ webContents, webPreferences }) => {
+        const child = frame.create(
+          { ...windowOptions, ...centered(want, display) },
+          { webContents, webPreferences },
+        );
+        setupWindow(child, accountId);
+        return child.page;
       },
     };
   });
-  wc.on("did-create-window", (child) => setupWindow(child, accountId));
 
   wc.on("dom-ready", () => dark.apply(wc));
   wc.on("did-navigate", () => applyZoom(wc));
@@ -237,8 +242,7 @@ const lastAccount = () =>
 
 const openCurrentInBrowser = () => {
   const win = BrowserWindow.getFocusedWindow();
-  if (win)
-    openInBrowser(sleep.sleepingPage(win)?.url || win.webContents.getURL());
+  if (win) openInBrowser(sleep.sleepingPage(win)?.url || win.page.getURL());
 };
 
 // Windows 11 Settings page where this app can be chosen for http/https links.
@@ -255,7 +259,7 @@ function showMemoryUsage() {
   const byPid = new Map(metrics.map((m) => [m.pid, kb(m)]));
   const pages = new Map(); // pid -> window titles (popups can share their opener's process)
   for (const w of accountWindows()) {
-    const pid = w.webContents.getOSProcessId();
+    const pid = w.page.getOSProcessId();
     pages.set(pid, [...(pages.get(pid) || []), w.getTitle()]);
   }
   const total = metrics.reduce((sum, m) => sum + kb(m), 0);
@@ -288,6 +292,7 @@ const refreshMenu = () =>
       showMemoryUsage,
       zoomStep,
       zoomPercent,
+      focusedPage: () => BrowserWindow.getFocusedWindow()?.page,
     }),
   );
 
@@ -312,7 +317,7 @@ function zoomStep(step) {
   const i = step === 0 || now === -1 ? ZOOM_STEPS.indexOf(1) : now + step;
   if (i < 0 || i >= ZOOM_STEPS.length) return; // already at the smallest/largest step
   prefs.set("zoomFactor", ZOOM_STEPS[i]);
-  accountWindows().forEach((w) => applyZoom(w.webContents));
+  accountWindows().forEach((w) => applyZoom(w.page));
   refreshMenu(); // the View menu shows the current zoom
 }
 
@@ -351,11 +356,10 @@ function createAccountWindow(accountId, url = START_URL) {
     : { width: 1280, height: 860 };
   const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
   const bounds = restore ? b : centered(size, display);
-  const win = new BrowserWindow({
-    ...windowOptions,
-    ...bounds,
-    webPreferences: { session: accounts.sessionFor(accountId) },
-  });
+  const win = frame.create(
+    { ...windowOptions, ...bounds },
+    { webPreferences: { session: accounts.sessionFor(accountId) } },
+  );
   if (prefs.get("maximized")) win.maximize();
 
   win.on("close", () => {
@@ -364,7 +368,7 @@ function createAccountWindow(accountId, url = START_URL) {
   });
 
   setupWindow(win, accountId);
-  win.loadURL(url);
+  win.page.loadURL(url);
 }
 
 // Web links in a command line, e.g. `"G Desktop Suite.exe" "https://..."` when Windows opens a link.
@@ -385,6 +389,7 @@ if (startLinks.length && !startLinks.some(isWorkspaceUrl)) {
   });
 
   app.whenReady().then(() => {
+    dark.syncNativeTheme(); // title bar colors follow the app's theme setting
     sleep.start(accountWindows);
     browserPath(); // remember the current default browser before the user switches it to us
     refreshMenu();

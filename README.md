@@ -12,6 +12,7 @@ _Not affiliated with Google._
 - **Open Drive files in the app.** Double-click a Google Doc, Sheet or Slides file in a Google Drive for Desktop folder and it opens in the app, under the matching account. Other links keep opening in your normal browser.
 - **Memory saver.** A window that has been minimized or covered for 30 minutes is put to sleep and reloads when you click it. Windows you can see, calls, and pages with unsaved changes are never put to sleep.
 - **Memory usage view** (Window > Memory usage), comparable to your browser's Task Manager.
+- Chrome-style title bar in Google's colors (follows the app's light/dark theme), with the menu behind the ☰ button or Alt.
 - App-wide zoom, remembered between runs.
 - Optional dark mode (View > Theme).
 
@@ -36,7 +37,7 @@ To undo step 2, set HTTP and HTTPS back to your browser in the same Settings pag
 
 | Keys | Action |
 |---|---|
-| Alt | Show the menu |
+| Alt | Open the menu (also the ☰ button, top left) |
 | Ctrl+Alt+Shift+1…9 | Switch to account 1…9 |
 | F5 / Ctrl+R | Reload |
 | Ctrl+= / Ctrl+- / Ctrl+0 | Zoom in / out / back to 100% (also Ctrl+mouse wheel). Applies to all windows and is remembered. |

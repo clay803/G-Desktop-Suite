@@ -1,0 +1,74 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; img-src data:"
+    />
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 32px; /* the page fills the window behind the doc; keep content in the bar */
+        overflow: hidden;
+        user-select: none;
+        -webkit-app-region: drag; /* drag to move, double-click to maximize */
+        font:
+          12px "Segoe UI Variable Text",
+          "Segoe UI",
+          system-ui,
+          sans-serif;
+        background: #f8fafd;
+        color: #1f1f1f;
+      }
+      @media (prefers-color-scheme: dark) {
+        html,
+        body {
+          background: #1f1f1f;
+          color: #e3e3e3;
+        }
+      }
+      body {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding-right: 150px; /* room for the Windows buttons */
+      }
+      #menu {
+        -webkit-app-region: no-drag;
+        width: 40px;
+        height: 32px;
+        border: 0;
+        background: transparent;
+        color: inherit;
+        display: grid;
+        place-items: center;
+      }
+      #menu:hover {
+        background: rgba(128, 128, 128, 0.18);
+      }
+      #icon {
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+      }
+      #title {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+    </style>
+  </head>
+  <body>
+    <button id="menu" title="Menu (Alt)">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+        <rect x="2" y="3.5" width="12" height="1.2" rx=".6" />
+        <rect x="2" y="7.4" width="12" height="1.2" rx=".6" />
+        <rect x="2" y="11.3" width="12" height="1.2" rx=".6" />
+      </svg>
+    </button>
+    <img id="icon" alt="" />
+    <span id="title"></span>
+  </body>
+</html>

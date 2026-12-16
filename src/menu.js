@@ -57,13 +57,20 @@ const buildMenu = (actions) =>
         { role: "quit" },
       ],
     },
-    { role: "editMenu" },
     accountsMenu(actions),
     {
       label: "View",
       submenu: [
-        { role: "reload" },
-        { role: "toggleDevTools" },
+        {
+          label: "Reload",
+          accelerator: "Ctrl+R",
+          click: () => actions.focusedPage()?.reload(),
+        },
+        {
+          label: "Developer tools",
+          accelerator: "Ctrl+Shift+I",
+          click: () => actions.focusedPage()?.toggleDevTools(),
+        },
         { type: "separator" },
         // Keys are handled in app.js (before-input-event); shown here as labels only.
         {

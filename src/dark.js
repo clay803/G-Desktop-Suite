@@ -14,8 +14,17 @@ const isDark = () => {
   );
 };
 
+// The app's own light/dark setting also drives Windows-drawn parts (title bar buttons, menus).
+function syncNativeTheme() {
+  const source = { light: "light", dark: "dark", auto: "system" }[
+    prefs.get("theme")
+  ];
+  if (nativeTheme.themeSource !== source) nativeTheme.themeSource = source;
+}
+
+// Google pages only (not the title bar, placeholder or DevTools).
 function apply(wc) {
-  if (wc.isDestroyed() || wc.getType() !== "window") return;
+  if (wc.isDestroyed() || !/^https?:/.test(wc.getURL())) return;
   let code = "window.DarkReader && DarkReader.disable();";
   if (isDark()) {
     source ??= fs.readFileSync(
@@ -29,6 +38,9 @@ function apply(wc) {
   wc.executeJavaScriptInIsolatedWorld(WORLD_ID, [{ code }]).catch(() => {});
 }
 
-const applyAll = () => webContents.getAllWebContents().forEach(apply);
+function applyAll() {
+  syncNativeTheme();
+  webContents.getAllWebContents().forEach(apply);
+}
 
-module.exports = { apply, applyAll };
+module.exports = { apply, applyAll, syncNativeTheme };
